@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Invia Messaggio ESP32</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #f4f7f6;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+    }
+    .card {
+      background: #ffffff;
+      padding: 25px;
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+      width: 100%;
+      max-width: 400px;
+    }
+    h2 {
+      margin-top: 0;
+      color: #333;
+      text-align: center;
+    }
+    label {
+      font-weight: bold;
+      display: block;
+      margin-top: 15px;
+      margin-bottom: 5px;
+      color: #555;
+    }
+    select, textarea, button {
+      width: 100%;
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      box-sizing: border-box;
+      font-size: 14px;
+    }
+    textarea {
+      resize: vertical;
+      height: 80px;
+    }
+    button {
+      margin-top: 20px;
+      background-color: #007bff;
+      color: white;
+      border: none;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button:hover {
+      background-color: #0056b3;
+    }
+    #status {
+      margin-top: 15px;
+      text-align: center;
+      font-weight: bold;
+    }
+  </style>
+
+  <!-- Firebase SDK Compat v9 -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+</head>
+<body>
+
+  <div class="card">
+    <h2>Invio Messaggio OLED</h2>
+    
+    <label for="recipient">Destinatario:</label>
+    <select id="recipient">
+      <option value="gabri">Gabri</option>
+      <option value="ale">Ale</option>
+      <option value="all">Tutti e due</option>
+    </select>
+
+    <label for="message">Messaggio:</label>
+    <textarea id="message" placeholder="Scrivi un messaggio..."></textarea>
+
+    <button onclick="sendMessage()">Invia Messaggio</button>
+
+    <div id="status"></div>
+  </div>
+
+  <script>
+    // Configurazione Firebase recuperata dagli sketch ESP32
+    const firebaseConfig = {
+      apiKey: "AIzaSyB3LgSFXNYmZf_709z-E6zxReU3WqrOcSQ",
+      databaseURL: "https://esp32-messaging-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "esp32-messaging"
+    };
+
+    // Inizializzazione Firebase
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+
+    function sendMessage() {
+      const recipient = document.getElementById("recipient").value;
+      const message = document.getElementById("message").value;
+      const statusDiv = document.getElementById("status");
+
+      if (message.trim() === "") {
+        statusDiv.style.color = "red";
+        statusDiv.innerText = "Inserisci un messaggio valido!";
+        return;
+      }
+
+      statusDiv.style.color = "gray";
+      statusDiv.innerText = "Invio in corso...";
+
+      // Aggiorna il nodo /messages/latest esattamente come letto dagli ESP32
+      database.ref("messages/latest").set({
+        recipient: recipient,
+        message: message,
+        timestamp: Date.now()
+      })
+      .then(() => {
+        statusDiv.style.color = "green";
+        statusDiv.innerText = "Messaggio inviato con successo!";
+        document.getElementById("message").value = "";
+      })
+      .catch((error) => {
+        statusDiv.style.color = "red";
+        statusDiv.innerText = "Errore durante l'invio: " + error.message;
+      });
+    }
+  </script>
+
+</body>
+</html>
