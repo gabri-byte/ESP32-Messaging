@@ -24,8 +24,40 @@
     }
     h2 {
       margin-top: 0;
+      margin-bottom: 15px;
       color: #333;
       text-align: center;
+    }
+    .devices-status {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 15px;
+    }
+    .device-badge {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: bold;
+      background-color: #f1f3f5;
+      color: #6c757d;
+      border: 1px solid #dee2e6;
+      transition: all 0.3s ease;
+    }
+    .device-badge.online {
+      background-color: #e6f4ea;
+      color: #137333;
+      border-color: #ceead6;
+    }
+    .device-badge.offline {
+      background-color: #fce8e6;
+      color: #c5221f;
+      border-color: #fad2cf;
     }
     label {
       font-weight: bold;
@@ -73,6 +105,18 @@
 
   <div class="card">
     <h2>Invio Messaggio OLED</h2>
+
+    <!-- Stato connessione dei due ESP32 -->
+    <div class="devices-status">
+      <div id="badge-gabri" class="device-badge offline">
+        <span id="icon-gabri">⏳</span>
+        <span>ESP Gabri: <span id="text-gabri">Verifica...</span></span>
+      </div>
+      <div id="badge-ale" class="device-badge offline">
+        <span id="icon-ale">⏳</span>
+        <span>ESP Ale: <span id="text-ale">Verifica...</span></span>
+      </div>
+    </div>
     
     <label for="recipient">Destinatario:</label>
     <select id="recipient">
@@ -100,6 +144,60 @@
     // Inizializzazione Firebase
     firebase.initializeApp(firebaseConfig);
     const database = firebase.database();
+
+    // Monitoraggio stato Online / Offline tramite heartbeat
+    function monitorDevice(deviceId) {
+      const badge = document.getElementById("badge-" + deviceId);
+      const icon = document.getElementById("icon-" + deviceId);
+      const text = document.getElementById("text-" + deviceId);
+
+      let lastValue = null;
+      let lastUpdateLocalTime = 0;
+      let isFirstSnapshot = true;
+
+      database.ref("status/" + deviceId).on("value", (snapshot) => {
+        const val = snapshot.val();
+
+        // Al primo caricamento della pagina memorizziamo solo il valore iniziale:
+        // se l'ESP è acceso, entro 10 secondi invierà un nuovo numero e diventerà Online.
+        if (isFirstSnapshot) {
+          isFirstSnapshot = false;
+          lastValue = val;
+          return;
+        }
+
+        if (val !== null && val !== lastValue) {
+          lastValue = val;
+          lastUpdateLocalTime = Date.now();
+          setOnlineUI(true);
+        }
+      });
+
+      function setOnlineUI(online) {
+        if (online) {
+          badge.classList.remove("offline");
+          badge.classList.add("online");
+          icon.innerText = "✓";
+          text.innerText = "Online";
+        } else {
+          badge.classList.remove("online");
+          badge.classList.add("offline");
+          icon.innerText = "✕";
+          text.innerText = "Offline";
+        }
+      }
+
+      // Controlla ogni 3 secondi se l'ESP ha smesso di inviare battiti da più di 25s
+      setInterval(() => {
+        if (lastUpdateLocalTime === 0 || (Date.now() - lastUpdateLocalTime > 25000)) {
+          setOnlineUI(false);
+        }
+      }, 3000);
+    }
+
+    // Avvia il monitoraggio per entrambi
+    monitorDevice("gabri");
+    monitorDevice("ale");
 
     function sendMessage() {
       const recipient = document.getElementById("recipient").value;
